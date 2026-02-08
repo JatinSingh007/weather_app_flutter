@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+import 'package:weather_app/hourly_weather_card.dart';
 import 'package:weather_app/info_column.dart';
 import 'package:weather_app/secrets.dart';
 
@@ -16,7 +18,7 @@ class WeatherScreen extends StatefulWidget {
 Future<Map<String, dynamic>> getWeatherData(String cityName) async {
   try {
     final response = await http.get(Uri.parse(
-        'https://api.openweathermap.org/data/2.5/weather?q=$cityName&appid=$openWeatherMapApiKey&units=metric'));
+        'https://api.openweathermap.org/data/2.5/forecast?q=$cityName,uk&APPID=$openWeatherMapApiKey&units=metric'));
     if (response.statusCode != 200) {
       throw Exception('Failed to load weather: ${response.statusCode}');
     }
@@ -63,16 +65,12 @@ class _WeatherScreenState extends State<WeatherScreen> {
             return Center(child: Text('Error: ${snapshot.error}'));
           }
           if (snapshot.hasData) {
-            final weatherData = snapshot.data!;
-            final temp = (weatherData['main']?['temp'] ?? 0.0) as num;
-            final weather =
-                (weatherData['weather'] as List?)?.isNotEmpty == true
-                    ? (weatherData['weather'][0]['main'] ?? 'Sunny') as String
-                    : 'Sunny';
-            final humidity = (weatherData['main']?['humidity'] ?? 0) as num;
-            final windSpeed = (weatherData['wind']?['speed'] ?? 0.0) as num;
-            final pressure = (weatherData['main']?['pressure'] ?? 0) as num;
-
+            final data = snapshot.data!;
+            final temp = data['list'][0]['main']['temp'];
+            final weather = data['list'][0]['weather'][0]['main'];
+            final humidity = data['list'][0]['main']['humidity'];
+            final windSpeed = data['list'][0]['wind']['speed'];
+            final pressure = data['list'][0]['main']['pressure'];
             return Padding(
               padding: const EdgeInsets.all(8.0),
               child: Column(
@@ -148,34 +146,17 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     height: 150,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      itemCount: 24,
+                      itemCount: data['list'].length - 1,
                       itemBuilder: (context, index) {
-                        return const Card(
-                          elevation: 6,
-                          child: Padding(
-                            padding: EdgeInsets.all(18.0),
-                            child: Column(
-                              children: [
-                                Text(
-                                  '12:00',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                SizedBox(
-                                  height: 10,
-                                ),
-                                Icon(
-                                  Icons.wb_sunny,
-                                  size: 30,
-                                ),
-                                SizedBox(
-                                  height: 10,
-                                ),
-                                Text('280.84°K'),
-                              ],
-                            ),
-                          ),
+                        final item = data['list'][index + 1];
+                        final weather = item['weather'][0]['main'];
+                        final time = DateTime.parse(item['dt_txt']);
+                        return HourlyWeatherCard(
+                          time: DateFormat.Hm().format(time),
+                          icon: weather == "Clouds" || weather == "Rain"
+                              ? Icons.cloud
+                              : Icons.wb_sunny,
+                          temperature: "${item['main']['temp']}°K",
                         );
                       },
                     ),
